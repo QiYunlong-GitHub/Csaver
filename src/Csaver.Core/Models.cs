@@ -17,7 +17,7 @@ public enum OperationKind
     Health
 }
 
-public enum RepairPolicy { KeepBoth, Newer, SourceWins, DestWins }
+public enum RepairPolicy { Newer, SourceWins, DestWins }
 
 public enum IssueSeverity { Information, Warning, Error }
 
@@ -45,7 +45,8 @@ public sealed record ValidationIssue(
     string Message,
     IssueSeverity Severity = IssueSeverity.Error,
     string? TaskId = null,
-    bool Retryable = false);
+    bool Retryable = false,
+    IReadOnlyList<string>? Args = null);
 
 public sealed class ConfigurationLoadResult
 {
@@ -150,7 +151,7 @@ public sealed class OperationRequest
     public List<FrozenTask> FrozenTasks { get; init; } = [];
     public string ResolvedTaskSetHash { get; init; } = string.Empty;
     public bool BroadRootAcknowledged { get; init; }
-    public RepairPolicy RepairPolicy { get; init; } = RepairPolicy.KeepBoth;
+    public RepairPolicy RepairPolicy { get; init; } = RepairPolicy.DestWins;
     public bool AbortOnConflict { get; init; }
     public string Nonce { get; init; } = string.Empty;
 }
@@ -161,6 +162,9 @@ public sealed class OperationProgress
     public string TaskId { get; init; } = string.Empty;
     public string Stage { get; init; } = string.Empty;
     public string Message { get; init; } = string.Empty;
+    // The stage and the message with the keys and arguments a translation needs. Null when the text came from the operating system.
+    public LocalizedText? StageText { get; init; }
+    public LocalizedText? MessageText { get; init; }
     public double? Percent { get; init; }
     public bool CriticalSection { get; init; }
 }
@@ -180,6 +184,9 @@ public sealed class OperationTaskResult
     public string Status { get; set; } = string.Empty;
     public string TransactionState { get; set; } = string.Empty;
     public string Detail { get; set; } = string.Empty;
+    // Detail as translatable parts, for details the engine built from validation issues. Each part keeps the English text
+    // that Detail uses. Null when Detail has no parts, such as an exception message or a plain engine sentence.
+    public IReadOnlyList<LocalizedText>? DetailParts { get; set; }
     public bool Retryable { get; set; }
     public long? FileCount { get; set; }
     public long? SizeBytes { get; set; }
@@ -187,6 +194,10 @@ public sealed class OperationTaskResult
     public string QuarantinePath { get; set; } = string.Empty;
     public string ManifestPath { get; set; } = string.Empty;
     public int ConflictCount { get; set; }
+    // Where a repair keeps source copies that lost a conflict. A preview shows the planned folder, with <operation> for the run ID.
+    public string ArchivePath { get; set; } = string.Empty;
+    // Where a repair keeps destination files that a winning source replaced.
+    public string BackupPath { get; set; } = string.Empty;
     public string VerificationTier { get; set; } = "StructuralMetadata";
 }
 
@@ -200,7 +211,26 @@ public sealed class OperationResult
     public bool Cancelled { get; set; }
     public bool StateUnknown { get; set; }
     public string Message { get; set; } = string.Empty;
+    // The same summary as Message, with the key and arguments a translation needs. Null when the text came from
+    // the operating system, such as an exception message, because those cannot be translated.
+    public LocalizedText? MessageText { get; set; }
+    // A summary built from several sentences, such as a worker failure with its request context. Null when MessageText covers it.
+    public IReadOnlyList<LocalizedText>? MessageParts { get; set; }
     public List<OperationTaskResult> Tasks { get; init; } = [];
+
+    public void SetMessage(LocalizedText text)
+    {
+        Message = text.English;
+        MessageText = text;
+        MessageParts = null;
+    }
+
+    public void SetMessageParts(IReadOnlyList<LocalizedText> parts)
+    {
+        Message = EngineException.Join(parts);
+        MessageText = null;
+        MessageParts = parts;
+    }
 }
 
 public sealed class WorkerEnvelope
@@ -233,6 +263,7 @@ public sealed class NativeJournal
     public bool BroadRootAcknowledged { get; init; }
     public int ConflictCount { get; set; }
     public string RecoveryPath { get; set; } = string.Empty;
+    public string Guard { get; init; } = string.Empty;
     public string RecoveryMetadata { get; set; } = string.Empty;
     public DirectorySnapshot? SourceSnapshot { get; set; }
     public DirectorySnapshot? DestinationSnapshot { get; set; }
@@ -263,6 +294,8 @@ public sealed class HistoryRecord
     public string VerificationTier { get; init; } = "StructuralMetadata";
     public string VerificationResult { get; init; } = string.Empty;
     public string Detail { get; init; } = string.Empty;
+    // The parts of Detail, as OperationTaskResult.DetailParts. Null for records written before parts existed, and for imported records.
+    public IReadOnlyList<LocalizedText>? DetailParts { get; init; }
     public bool Retryable { get; init; }
     public bool RollbackEligible { get; init; }
     public string JournalPath { get; init; } = string.Empty;
