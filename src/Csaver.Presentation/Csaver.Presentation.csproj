@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- View models for the WPF shell. No WPF dependency, so the test project can exercise them directly. -->
+  <PropertyGroup>
+    <AssemblyName>Csaver.Presentation</AssemblyName>
+    <RootNamespace>Csaver.Presentation</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Csaver.Core\Csaver.Core.csproj" />
+    <ProjectReference Include="..\Csaver.Application\Csaver.Application.csproj" />
+  </ItemGroup>
+</Project>

@@ -3,6 +3,7 @@
     <Project Path="src/Csaver.App/Csaver.App.csproj" />
     <Project Path="src/Csaver.Application/Csaver.Application.csproj" />
     <Project Path="src/Csaver.Core/Csaver.Core.csproj" />
+    <Project Path="src/Csaver.Presentation/Csaver.Presentation.csproj" />
     <Project Path="src/Csaver.Windows/Csaver.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
