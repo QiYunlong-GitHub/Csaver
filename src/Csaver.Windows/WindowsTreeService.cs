@@ -154,7 +154,7 @@ public sealed class WindowsTreeService : ITreeService
                 CopyFileOverwriting(path, target);
                 files.Add((path, target));
                 copied++;
-                if (copied % 100 == 0) progress?.Report(new OperationProgress { OperationId = operationId, TaskId = taskId, Stage = "Copying", Message = $"Copied {copied:N0} files" });
+                if (copied % 100 == 0) progress?.Report(new OperationProgress { OperationId = operationId, TaskId = taskId, Stage = "Copying", StageText = EngineText.Stage("Copying"), Message = EngineText.CopiedFiles(copied).English, MessageText = EngineText.CopiedFiles(copied) });
             }
         });
 
@@ -192,7 +192,7 @@ public sealed class WindowsTreeService : ITreeService
                 if (attributes.HasFlag(FileAttributes.ReparsePoint))
                 {
                     // Snapshot, copy, and delete paths never pass a callback and therefore stay fail-closed.
-                    if (onReparsePoint is null) throw new IOException($"Unsafe reparse point encountered: {relative}");
+                    if (onReparsePoint is null) throw EngineException.Io(null, EngineText.UnsafeReparseEncountered(relative));
                     if (!onReparsePoint(relative)) return;
                     continue;
                 }
@@ -248,7 +248,7 @@ public sealed class WindowsTreeService : ITreeService
             }
             catch (Exception retry)
             {
-                throw new IOException($"Cannot copy '{source}' to '{destination}': {ex.Message}. A previous failed migration may have left read-only or restricted files in the destination; close applications using the destination and retry. Retry failed: {retry.Message}", retry);
+                throw EngineException.Io(retry, EngineText.CopyFailed(source, destination, ex.Message, retry.Message));
             }
         }
     }
@@ -291,7 +291,7 @@ public sealed class WindowsTreeService : ITreeService
         var binary = new byte[descriptor.BinaryLength];
         descriptor.GetBinaryForm(binary, 0);
         if (!SetFileSecurity(destination.FullName, DaclSecurityInformation | ProtectedDaclSecurityInformation, binary))
-            throw new IOException($"Cannot apply the source DACL to '{destination.FullName}': {new Win32Exception(Marshal.GetLastWin32Error()).Message}");
+            throw EngineException.Io(null, EngineText.DaclFailed(destination.FullName, new Win32Exception(Marshal.GetLastWin32Error()).Message));
     }
 
     // Copy the effective DACL at the ACE level. Rebuilding rules through

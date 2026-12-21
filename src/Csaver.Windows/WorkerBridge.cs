@@ -25,7 +25,7 @@ internal sealed class WorkerPipeWriter(StreamWriter writer)
 
     public void Write(WorkerEnvelope envelope)
     {
-        if (!TryWrite(envelope)) throw new IOException("The worker IPC pipe is unavailable.");
+        if (!TryWrite(envelope)) throw EngineException.Io(null, EngineText.WorkerPipeUnavailable());
     }
 
     public bool TryWrite(WorkerEnvelope envelope) => TryWrite(envelope, terminal: false);
@@ -88,8 +88,7 @@ public sealed class WorkerClient(string executablePath, PortableWorkspace worksp
         WorkerResultStore.Cleanup(workspace);
         try
         {
-            using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            using var pipe = CreateWorkerPipe(pipeName);
             var start = new ProcessStartInfo
             {
                 FileName = executablePath,
@@ -104,11 +103,13 @@ public sealed class WorkerClient(string executablePath, PortableWorkspace worksp
             try { Process.Start(start); }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
-                return new OperationResult { OperationId = request.OperationId, Kind = request.Kind, StartedUtc = DateTimeOffset.UtcNow, CompletedUtc = DateTimeOffset.UtcNow, Cancelled = true, Message = "UAC elevation was cancelled." };
+                var cancelled = new OperationResult { OperationId = request.OperationId, Kind = request.Kind, StartedUtc = DateTimeOffset.UtcNow, CompletedUtc = DateTimeOffset.UtcNow, Cancelled = true };
+                cancelled.SetMessage(EngineText.UacCancelled());
+                return cancelled;
             }
             catch (Exception ex)
             {
-                return RestoreDisconnected(workspace, request, $"Elevated worker could not be started: {ex.Message}");
+                return RestoreDisconnected(workspace, request, EngineText.WorkerNotStarted(ex.Message));
             }
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -135,10 +136,10 @@ public sealed class WorkerClient(string executablePath, PortableWorkspace worksp
                     }
                     catch (JsonException ex)
                     {
-                        throw new InvalidDataException("Elevated worker returned malformed IPC JSON.", ex);
+                        throw EngineException.BadData(ex, EngineText.WorkerMalformedFrame());
                     }
 
-                    if (envelope is null) throw new InvalidDataException("Elevated worker returned an empty IPC message.");
+                    if (envelope is null) throw EngineException.BadData(null, EngineText.WorkerEmptyFrame());
                     if (envelope.Progress is not null) progress?.Report(envelope.Progress);
                     if (envelope.Result is not null) { SendAck(writer, request); return envelope.Result; }
                     if (!string.IsNullOrWhiteSpace(envelope.Error)) { SendAck(writer, request); return WorkerErrorResult(request, envelope.Error); }
@@ -150,22 +151,64 @@ public sealed class WorkerClient(string executablePath, PortableWorkspace worksp
             }
             catch (IOException ex)
             {
-                return RestoreDisconnected(workspace, request, $"IPC pipe read failed: {ex.Message}");
+                return RestoreDisconnected(workspace, request, EngineText.WorkerPipeReadFailed(ex.Message));
             }
             catch (ObjectDisposedException ex)
             {
-                return RestoreDisconnected(workspace, request, $"IPC pipe was disposed while waiting for the terminal frame: {ex.Message}");
+                return RestoreDisconnected(workspace, request, EngineText.WorkerPipeDisposed(ex.Message));
             }
             catch (OperationCanceledException)
             {
-                return RestoreDisconnected(workspace, request, "Timed out waiting for the elevated worker to connect.");
+                return RestoreDisconnected(workspace, request, EngineText.WorkerConnectTimedOut());
             }
-            return RestoreDisconnected(workspace, request, "The elevated worker closed the pipe before a terminal frame was read.");
+            return RestoreDisconnected(workspace, request, EngineText.WorkerClosedBeforeTerminal());
         }
         finally
         {
             try { if (File.Exists(requestPath)) File.Delete(requestPath); } catch { }
         }
+    }
+
+    // The pipe the app listens on for the elevated worker. Its owner and its only access rule are the current user's SID.
+    // The worker checks that owner itself (see ConnectWorkerPipeAsync). PipeOptions.CurrentUserOnly cannot make that check:
+    // the framework compares the owner with the client token's Owner SID, which for an elevated administrator token is
+    // normally the Administrators group rather than the user. The framework also rejects an explicit pipe security when
+    // CurrentUserOnly is set, so this side does not pass that option.
+    public static NamedPipeServerStream CreateWorkerPipe(string pipeName)
+    {
+        var user = System.Security.Principal.WindowsIdentity.GetCurrent().User!;
+        var security = new System.IO.Pipes.PipeSecurity();
+        security.SetOwner(user);
+        security.AddAccessRule(new System.IO.Pipes.PipeAccessRule(user,
+            System.IO.Pipes.PipeAccessRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+        return System.IO.Pipes.NamedPipeServerStreamAcl.Create(pipeName, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+    }
+
+    // Connects the elevated worker to the app's pipe. The owner is checked before the worker writes anything to the pipe.
+    internal static async Task<NamedPipeClientStream> ConnectWorkerPipeAsync(string pipeName, int timeoutMilliseconds)
+    {
+        var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        try
+        {
+            await pipe.ConnectAsync(timeoutMilliseconds).ConfigureAwait(false);
+            RequireOwnedByCurrentUser(pipe);
+            return pipe;
+        }
+        catch
+        {
+            pipe.Dispose();
+            throw;
+        }
+    }
+
+    // Accepts the pipe only when the GUI created it under the same user SID as this process.
+    internal static void RequireOwnedByCurrentUser(PipeStream pipe)
+    {
+        var owner = pipe.GetAccessControl().GetOwner(typeof(System.Security.Principal.SecurityIdentifier)) as System.Security.Principal.SecurityIdentifier;
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        if (owner is null || owner != identity.User)
+            throw EngineException.Denied(EngineText.WorkerPipeNotOwned());
     }
 
     private static void SendAck(StreamWriter writer, OperationRequest request)
@@ -177,35 +220,49 @@ public sealed class WorkerClient(string executablePath, PortableWorkspace worksp
         catch { }
     }
 
-    public static OperationResult RestoreDisconnected(PortableWorkspace workspace, OperationRequest request, string? reason = null)
+    public static OperationResult RestoreDisconnected(PortableWorkspace workspace, OperationRequest request, LocalizedText? reason = null)
     {
         var restored = WorkerResultStore.TryRead(workspace, request);
         if (restored is null) return DisconnectedResult(request, reason);
-        var detail = string.IsNullOrWhiteSpace(reason) ? "the terminal IPC frame was not delivered" : reason;
-        restored.Message += $" (restored from durable worker result; {detail}.)";
+        var detail = reason is null || string.IsNullOrWhiteSpace(reason.English) ? EngineText.TerminalFrameNotDelivered() : reason;
+        var parts = new List<LocalizedText>();
+        if (restored.MessageParts is { } existing) parts.AddRange(existing);
+        else parts.Add(restored.MessageText ?? LocalizedText.Plain(restored.Message));
+        parts.Add(EngineText.RestoredPrefix());
+        parts.Add(detail);
+        parts.Add(EngineText.RestoredSuffix());
+        restored.SetMessageParts(parts);
         return restored;
     }
-    private static OperationResult WorkerErrorResult(OperationRequest request, string error) => new()
+    private static OperationResult WorkerErrorResult(OperationRequest request, string error)
     {
-        OperationId = request.OperationId,
-        Kind = request.Kind,
-        StartedUtc = DateTimeOffset.UtcNow,
-        CompletedUtc = DateTimeOffset.UtcNow,
-        StateUnknown = true,
-        Message = $"Elevated worker returned an error. {error} {RequestContext(request)}",
-        Tasks = RequestContextTasks(request)
-    };
+        var result = new OperationResult
+        {
+            OperationId = request.OperationId,
+            Kind = request.Kind,
+            StartedUtc = DateTimeOffset.UtcNow,
+            CompletedUtc = DateTimeOffset.UtcNow,
+            StateUnknown = true,
+            Tasks = RequestContextTasks(request),
+        };
+        result.SetMessageParts([EngineText.WorkerReturnedError(), LocalizedText.Plain(" " + error + " " + RequestContext(request))]);
+        return result;
+    }
 
-    private static OperationResult DisconnectedResult(OperationRequest request, string? reason = null) => new()
+    private static OperationResult DisconnectedResult(OperationRequest request, LocalizedText? reason = null)
     {
-        OperationId = request.OperationId,
-        Kind = request.Kind,
-        StartedUtc = DateTimeOffset.UtcNow,
-        CompletedUtc = DateTimeOffset.UtcNow,
-        StateUnknown = true,
-        Message = $"{reason ?? "Elevated worker disconnected before a terminal result; filesystem state is unknown."} {RequestContext(request)}",
-        Tasks = RequestContextTasks(request)
-    };
+        var result = new OperationResult
+        {
+            OperationId = request.OperationId,
+            Kind = request.Kind,
+            StartedUtc = DateTimeOffset.UtcNow,
+            CompletedUtc = DateTimeOffset.UtcNow,
+            StateUnknown = true,
+            Tasks = RequestContextTasks(request),
+        };
+        result.SetMessageParts([reason ?? EngineText.WorkerDisconnected(), LocalizedText.Plain(" " + RequestContext(request))]);
+        return result;
+    }
 
     internal static string RequestContext(OperationRequest request)
     {
@@ -230,7 +287,7 @@ public sealed class WorkerClient(string executablePath, PortableWorkspace worksp
                 Status = "STATE_UNKNOWN",
                 TransactionState = "Unknown",
                 Retryable = true,
-                Detail = "No terminal worker result was delivered; filesystem state is unknown."
+                Detail = EngineText.NoTerminalResult().English, DetailParts = new[] { EngineText.NoTerminalResult() }
             }).ToList()
             : request.SelectedTaskIds.Select(taskId => new OperationTaskResult
             {
@@ -238,7 +295,7 @@ public sealed class WorkerClient(string executablePath, PortableWorkspace worksp
                 Status = "STATE_UNKNOWN",
                 TransactionState = "Unknown",
                 Retryable = true,
-                Detail = "No terminal worker result was delivered; filesystem state is unknown."
+                Detail = EngineText.NoTerminalResult().English, DetailParts = new[] { EngineText.NoTerminalResult() }
             }).ToList();
 }
 
@@ -263,24 +320,23 @@ public static class WorkerHost
             var pipeName = Value(args, "--pipe");
             var nonce = Value(args, "--nonce");
 
-            pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            await pipe.ConnectAsync(30_000).ConfigureAwait(false);
+            pipe = await WorkerClient.ConnectWorkerPipeAsync(pipeName, 30_000).ConfigureAwait(false);
             writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
             ipc = new WorkerPipeWriter(writer);
 
             try
             {
                 request = JsonSerializer.Deserialize<OperationRequest>(await File.ReadAllTextAsync(requestPath).ConfigureAwait(false), JsonDefaults.Options)
-                    ?? throw new InvalidDataException("Worker request JSON is empty.");
+                    ?? throw EngineException.BadData(null, EngineText.WorkerRequestEmpty());
             }
             catch (JsonException ex)
             {
-                throw new InvalidDataException("Worker request JSON is malformed.", ex);
+                throw EngineException.BadData(ex, EngineText.WorkerRequestMalformed());
             }
 
-            if (string.IsNullOrWhiteSpace(request.Nonce)) throw new InvalidDataException("Worker request nonce is missing.");
+            if (string.IsNullOrWhiteSpace(request.Nonce)) throw EngineException.BadData(null, EngineText.WorkerNonceMissing());
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(request.Nonce), Encoding.UTF8.GetBytes(nonce)))
-                throw new UnauthorizedAccessException("Worker nonce mismatch.");
+                throw EngineException.Denied(EngineText.WorkerNonceMismatch());
 
             WorkerLog.Write(request.BaseDirectory, request.OperationId, "Worker connected and validated the request.");
             commandReader = new StreamReader(pipe, new UTF8Encoding(false), false, 1024, leaveOpen: true);
@@ -318,7 +374,16 @@ public static class WorkerHost
             });
             var progress = new WorkerProgress(ipc);
             var engine = CreateEngine();
-            var result = await engine.ExecuteAsync(request, progress, workerCancellation.Token).ConfigureAwait(false);
+            OperationResult result;
+            using (var operationLock = OperationLock.TryAcquire())
+            {
+                if (operationLock is null)
+                {
+                    WorkerLog.Write(request.BaseDirectory, request.OperationId, "Installation operation lock is held or unavailable; refusing to start.");
+                    result = OperationLock.BusyResult(request);
+                }
+                else result = await engine.ExecuteAsync(request, progress, workerCancellation.Token).ConfigureAwait(false);
+            }
             var persisted = Persist(request, result);
             WorkerLog.Write(request.BaseDirectory, request.OperationId, $"Terminal result persisted={persisted}; success={result.Success}.");
             var sent = ipc.TryWriteTerminal(new WorkerEnvelope { Type = "result", OperationId = request.OperationId, Result = result });
@@ -378,18 +443,22 @@ public static class WorkerHost
         catch { return false; }
     }
 
-    internal static OperationResult CreateFailureResult(OperationRequest request, Exception exception) => new()
+    internal static OperationResult CreateFailureResult(OperationRequest request, Exception exception)
     {
-        OperationId = request.OperationId,
-        Kind = request.Kind,
-        StartedUtc = DateTimeOffset.UtcNow,
-        CompletedUtc = DateTimeOffset.UtcNow,
-        Success = false,
-        Cancelled = exception is OperationCanceledException,
-        StateUnknown = true,
-        Message = $"Elevated worker failed: {exception.Message} {WorkerClient.RequestContext(request)}",
-        Tasks = WorkerClient.RequestContextTasks(request)
-    };
+        var result = new OperationResult
+        {
+            OperationId = request.OperationId,
+            Kind = request.Kind,
+            StartedUtc = DateTimeOffset.UtcNow,
+            CompletedUtc = DateTimeOffset.UtcNow,
+            Success = false,
+            Cancelled = exception is OperationCanceledException,
+            StateUnknown = true,
+            Tasks = WorkerClient.RequestContextTasks(request),
+        };
+        result.SetMessageParts([EngineText.WorkerFailed(exception.Message), LocalizedText.Plain(" " + WorkerClient.RequestContext(request))]);
+        return result;
+    }
 
     public static NativeOperationEngine CreateEngine()
     {
@@ -401,7 +470,8 @@ public static class WorkerHost
     private static string Value(string[] args, string name)
     {
         var index = Array.FindIndex(args, x => x.Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (index < 0 || index + 1 >= args.Length || string.IsNullOrWhiteSpace(args[index + 1])) throw new ArgumentException($"Missing worker argument: {name}");
+        if (index < 0 || index + 1 >= args.Length || string.IsNullOrWhiteSpace(args[index + 1]))
+            throw EngineException.Attach(new ArgumentException(EngineText.WorkerArgumentMissing(name).English), EngineText.WorkerArgumentMissing(name));
         return args[index + 1];
     }
 }

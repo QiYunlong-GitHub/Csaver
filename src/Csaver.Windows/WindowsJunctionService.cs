@@ -41,13 +41,17 @@ public sealed class WindowsJunctionService : IJunctionService
     {
         var source = Path.GetFullPath(path).TrimEnd('\\');
         var destination = Path.GetFullPath(target).TrimEnd('\\');
-        if (!Directory.Exists(destination)) throw new DirectoryNotFoundException($"Junction target does not exist: {destination}");
-        if (File.Exists(source)) throw new IOException("Junction path is an existing file.");
+        if (!Directory.Exists(destination))
+        {
+            var missing = EngineText.JunctionTargetMissing(destination);
+            throw EngineException.Attach(new DirectoryNotFoundException(missing.English), missing);
+        }
+        if (File.Exists(source)) throw EngineException.Io(null, EngineText.JunctionPathIsFile());
         if (Directory.Exists(source))
         {
             var info = Inspect(source);
             if (info.IsReparsePoint || Directory.EnumerateFileSystemEntries(source).Any())
-                throw new IOException("Junction path must not exist or must be an empty ordinary directory.");
+                throw EngineException.Io(null, EngineText.JunctionPathNotEmpty());
         }
         else Directory.CreateDirectory(source);
 
@@ -74,11 +78,11 @@ public sealed class WindowsJunctionService : IJunctionService
         {
             using var handle = OpenDirectory(source, GenericWrite);
             if (!DeviceIoControl(handle, FsctlSetReparsePoint, buffer, buffer.Length, null, 0, out _, IntPtr.Zero))
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to create Junction reparse point.");
+                throw EngineException.Attach(new Win32Exception(Marshal.GetLastWin32Error(), EngineText.JunctionCreateFailed().English), EngineText.JunctionCreateFailed());
 
             var observed = Inspect(source);
             if (!observed.IsJunction || !PathsEqual(observed.Target, destination))
-                throw new IOException("Junction creation did not produce the expected mount-point target.");
+                throw EngineException.Io(null, EngineText.JunctionNotProduced());
         }
         catch
         {
@@ -96,7 +100,7 @@ public sealed class WindowsJunctionService : IJunctionService
     {
         var info = Inspect(path);
         if (!info.Exists) return;
-        if (!info.IsJunction) throw new IOException("Refusing to delete a path that is not a Junction.");
+        if (!info.IsJunction) throw EngineException.Io(null, EngineText.JunctionDeleteRefused());
         Directory.Delete(path, false);
     }
 
@@ -105,8 +109,8 @@ public sealed class WindowsJunctionService : IJunctionService
         using var handle = OpenDirectory(path, 0);
         var buffer = new byte[16 * 1024];
         if (!DeviceIoControl(handle, FsctlGetReparsePoint, null, 0, buffer, buffer.Length, out var returned, IntPtr.Zero))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to inspect reparse point.");
-        if (returned < 16) throw new IOException("Invalid reparse data.");
+            throw EngineException.Attach(new Win32Exception(Marshal.GetLastWin32Error(), EngineText.ReparseInspectFailed().English), EngineText.ReparseInspectFailed());
+        if (returned < 16) throw EngineException.Io(null, EngineText.ReparseDataInvalid());
         tag = BitConverter.ToUInt32(buffer, 0);
         if (tag != IoReparseTagMountPoint) return null;
         var offset = BitConverter.ToUInt16(buffer, 8);
@@ -120,7 +124,7 @@ public sealed class WindowsJunctionService : IJunctionService
     {
         var handle = CreateFile(path, access, FileShareRead | FileShareWrite | FileShareDelete, IntPtr.Zero, OpenExisting,
             FileFlagOpenReparsePoint | FileFlagBackupSemantics, IntPtr.Zero);
-        if (handle.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error(), $"Unable to open path: {path}");
+        if (handle.IsInvalid) throw EngineException.Attach(new Win32Exception(Marshal.GetLastWin32Error(), EngineText.PathOpenFailed(path).English), EngineText.PathOpenFailed(path));
         return handle;
     }
 
