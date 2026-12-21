@@ -1,0 +1,42 @@
+<UserControl x:Class="Csaver.App.Views.Logs.LogsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:Csaver.App.Localization">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel Margin="36,0,36,28">
+
+      <TextBlock Text="{loc:Text Logs.Hint}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,12,0,12" />
+
+      <WrapPanel Margin="0,0,0,8">
+        <Button Content="{loc:Text Refresh}" Command="{Binding RefreshCommand}" Margin="0,0,8,8" />
+        <Button Content="{loc:Text Common.OpenFolder}" Command="{Binding OpenFolderCommand}" Margin="0,0,8,8" />
+      </WrapPanel>
+      <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,0,8" />
+
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="300" />
+          <ColumnDefinition Width="16" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <ListBox ItemsSource="{Binding Files}" SelectedItem="{Binding Selected}" MinHeight="300" AutomationProperties.Name="{loc:Text Logs}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="0,4">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding WrittenText}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="{Binding SizeText}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <TextBox Grid.Column="2" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                 FontFamily="Consolas" FontSize="12" MinHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                 AutomationProperties.Name="{loc:Text Logs}" />
+      </Grid>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

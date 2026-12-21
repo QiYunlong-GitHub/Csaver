@@ -23,10 +23,10 @@ publish/
 # Local tool state
 .agents/
 
-# Portable runtime state
-config/
-data/
-logs/
+# Portable runtime state. Anchored to the root so source folders with the same names stay tracked.
+/config/
+/data/
+/logs/
 *.bak
 *.tmp
 
