@@ -2,12 +2,21 @@
 
 1. Extract the release ZIP to a writable folder.
 2. Start `Csaver.exe`; no installation or .NET runtime is required.
-3. Review Configuration. Csaver creates `config/migration-tasks.json` only when it is absent and backs up every successful edit.
-4. Select tasks on Commands and run Explain or Preview before a mutation.
-5. Close guarded applications. Broad roots require the separate acknowledgement checkbox.
-6. Run Migration or Repair and approve UAC. Do not terminate the elevated worker during cutover.
-7. Use History to review or export records. Select an eligible migration before Preview Rollback or Run Rollback.
-8. Rollback restores the source and retains the former destination under `.csaver-quarantine`; this release never deletes quarantine payloads.
+3. Open **Settings** to choose the language (English or 简体中文) and the theme (Follow Windows, Light, or Dark). Csaver keeps both choices after a restart.
+4. Review **Configuration**. Csaver creates `config/migration-tasks.json` only when it is absent and backs up every successful save. Add folders with **Add folder…**, change paths with **Choose folder…**, and use **Advanced** for the Task ID, Group, Disabled, Guard, trusted links, and wildcard source.
+5. On **Migrate**, tick the tasks to run and choose **Explain Configuration** to read the resolved paths and warnings without any change, then **Preview Migration** before any change. Close guarded applications. Broad roots require the separate acknowledgement checkbox.
+6. Choose **Run Migration** and approve UAC. Do not terminate the elevated worker during cutover. Use **Repair** for a Junction that points elsewhere or a folder that still holds the data; choose **Preview Repair** first, then **Run Repair**.
+7. Use **History** to review or export records. Choose **Can roll back** to list eligible migrations, select records, then choose **Preview Rollback** or **Run Rollback**.
+8. Rollback restores the source and retains the former destination under `.csaver-quarantine`; **Quarantine** lists those entries. This release never deletes quarantine payloads. Rollback restores what the destination holds when you run it, so changes the application made after migration are kept.
+
+## Pickers, the Guard picker, and unsaved changes
+
+- **Add folder…** opens a folder picker first. Csaver then adds a task: the Group comes from the folder name, the Task ID is unique, and the destination is Automatic, under the destination root. The picker shows hidden folders, so folders under `AppData` can be chosen.
+- **Choose folder…** sets the destination root or a task's source folder. Csaver stores the result in the same `Root` and `Rel` form as before.
+- **Related process pattern** (the Guard) can be filled from **From running programs…**. Tick the programs, filter the list if needed, and choose **Add to pattern**. Csaver escapes each program name and merges the names, so the pattern stays a valid regular expression.
+- **Remove task** asks for confirmation. Changing the source or destination of a migrated task, or removing one, shows a warning: the existing Junction keeps pointing at the old destination until a rollback.
+- Leaving the page or closing the window with unsaved changes asks **Discard unsaved changes?**. Choose **Discard changes** to drop the edits, or cancel to keep them.
+- **JSON** on the Configuration page shows the whole configuration as text. Edit it, then choose **Apply** to load the text into the form. Nothing is written to disk until you choose **Validate and Save**. If Apply would drop a migrated task, Csaver asks first, as **Remove task** does. Saving a change to a migrated task's source or destination still shows the migrated-path warning. If the file does not load, the JSON view shows the file as it is on disk, so the problem can be fixed in the text.
 
 If startup reports an unwritable directory, move the entire extracted folder to a user-writable location. If an incomplete journal is reported, preserve the listed source, destination, staging, and journal paths for recovery review.
 
@@ -30,7 +39,7 @@ fsutil reparsepoint query "$env:USERPROFILE\.workbuddy"
 ```
 
 - Open the record for the matching `OperationId` under `data/history`. `status=PREFLIGHT_FAILED` with empty `journalPath` and `manifestPath` and `rollbackEligible=false` means preflight stopped the operation: **no copy, no source deletion, no Junction change, and no manifest write**.
-- Check `.csaver-journal` under the destination root. If there is no incomplete journal, **do not run Recover Incomplete Migration**; it will refuse because no matching journal exists.
+- Check `.csaver-journal` under the destination root. If there is no incomplete journal, **do not choose Recover**; it will refuse because no matching journal exists.
 
 **What to do**:
 
@@ -47,7 +56,7 @@ fsutil reparsepoint query "$env:USERPROFILE\.workbuddy"
 
 **`Select at least one item.`**: no task is checked.
 
-**`All selected tasks are disabled...`**: tasks are checked, but every one of them has `"Disabled": true`. The GUI filters disabled tasks, so the command has no executable target. Set the task to `"Disabled": false` in Configuration, save, refresh the task list, and check it again; the prompt lists the filtered `TaskId` values. Explain Configuration is unaffected by the disabled state, which is why explaining can succeed while previewing reports no selection.
+**`All selected tasks are disabled...`**: tasks are checked, but every one of them has `"Disabled": true`. The GUI filters disabled tasks, so the command has no executable target. Set the task to `"Disabled": false` in Configuration, save, refresh the task list, and check it again; the prompt lists the filtered `TaskId` values.
 
 **`FAIL_TRANSACTION ... Copy verification failed: Metadata/content differs (acl): <relative path>`**:
 
@@ -56,7 +65,7 @@ fsutil reparsepoint query "$env:USERPROFILE\.workbuddy"
 - On a cross-volume migration the source DACL is usually inherited from `C:\Users\<user>` while the destination inherits from a new parent such as `D:\`. Older builds wrote the source DACL onto an unprotected destination object, which then re-inherited the new parent's permissions. The effective rights differed, so verification refused to commit.
 - The current build protects the destination DACL and rebuilds the source's effective access rules (including inherited ones) as explicit ACEs. Verification compares the effective DACL and ignores only the inheritance origin; the permission set itself must still match exactly.
 
-**Required step before retrying**: a verification failure leaves a `RecoveryRequired` journal under `<DestRoot>\.csaver-journal`. Preflight refuses a preview or migration while a matching incomplete journal exists. Select **Recover Incomplete Transaction** with the task checked first, then rerun Preview Migration and Run Migration. The previous copy in the destination is overwritten file by file, while destination-only data is retained. Do not manually delete the destination or the journal before recovery.
+**Required step before retrying**: a verification failure leaves a `RecoveryRequired` journal under `<DestRoot>\.csaver-journal`. Preflight refuses a preview or migration while a matching incomplete journal exists. Select **Recover** (on the Migrate page) with the task checked first, then rerun Preview Migration and Run Migration. The previous copy in the destination is overwritten file by file, while destination-only data is retained. Do not manually delete the destination or the journal before recovery.
 
 ## Troubleshooting: repeated failures on another PC (Trae CN / `.trae-cn`)
 
@@ -81,7 +90,7 @@ fsutil reparsepoint query "$env:USERPROFILE\.workbuddy"
    ```
 
 3. Use the new release ZIP: replace `Csaver.exe` in the existing folder, keeping `config/` and `data/` intact, or extract to a fresh folder and copy `config/` across. Never delete history files or journals while "cleaning up".
-4. Select only the failed task and run **Recover Incomplete Transaction**. For a pre-cutover journal this clears the transaction; rerun **Preview Migration** and **Run Migration**. Read-only or restricted leftovers are now overwritten automatically.
+4. Select only the failed task and run **Recover** (on the Migrate page). For a pre-cutover journal this clears the transaction; rerun **Preview Migration** and **Run Migration**. Read-only or restricted leftovers are now overwritten automatically.
 5. If recovery reports `RECOVERY_REFUSED` (the journal contains snapshot evidence of copy/cutover progress), **stop**. Keep the source, destination, staging directory, and journal intact; do not force-kill the elevated worker. Collect `logs/worker-<OperationId>.log` and the journal, compare both trees, and resolve the cutover manually with the data verified. Automatic recovery is deliberately not widened to this state.
 6. If a source file is locked, the new error contains its full path. Close the owning application and retry. Csaver now fails before cutover, so a healthy source no longer produces an unrecoverable journal.
 
@@ -92,7 +101,7 @@ fsutil reparsepoint query "$env:USERPROFILE\.workbuddy"
 **Root causes**:
 
 1. The Doubao process rewrote its own skill template assets (`.xlsx` / `.doc`) while `CopyPreserving` was running. Csaver snapshots the source **after** the copy and compares length, timestamps, attributes, ACL, and content SHA256 with the destination; any difference stops the operation before the source is deleted. This is intentional and stays strictly fail-closed: current builds do **not** recopy changed files and do **not** ignore differences. They only make the failure actionable — changed entries, mismatch totals, the `Guard` value to close, and the correct next command.
-2. A copy verification failure is raised **before** `SourceSnapshot` / `DestinationSnapshot` are written, so its journal still has no snapshot evidence and remains eligible for **Recover Incomplete Transaction**. Running **Repair** was the wrong command: Repair is for a Junction that an application update or reinstall replaced with a real directory, not for an unstable source.
+2. A copy verification failure is raised **before** `SourceSnapshot` / `DestinationSnapshot` are written, so its journal still has no snapshot evidence and remains eligible for **Recover** (on the Migrate page). Running **Repair** was the wrong command: Repair is for a Junction that an application update or reinstall replaced with a real directory, not for an unstable source.
 3. Older builds had a defect in the repair cutover: they transitioned from `SourceStaged` straight to `LinkValidated`, skipping `JunctionCreated`, which the journal state machine forbids. Because the error happened in the non-cancellable cutover, the source was moved back and the new Junction deleted every time, while the merge had already written files into the destination and archived conflicts under `_repair_conflicts` / `_repair_backup`. Those archives are intentionally retained (data is never deleted), which is why the preview kept listing the same conflicts. Current builds use the full `Merging → Verified → SourceStaged → JunctionCreated → LinkValidated → Committed` chain and commit normally.
 
 **What to do on that PC**:
@@ -107,7 +116,7 @@ fsutil reparsepoint query "$env:USERPROFILE\.workbuddy"
    Get-ChildItem -LiteralPath "D:\AppDataMoved\.csaver-journal" -Force
    ```
 
-4. Select only `doubao-local` and run **Recover Incomplete Transaction**, then **Preview Migration** and **Run Migration**. Use **Repair** only when the source really is a broken Junction or a real directory left behind by an application update.
+4. Select only `doubao-local` and run **Recover** (on the Migrate page), then **Preview Migration** and **Run Migration**. Use **Repair** only when the source really is a broken Junction or a real directory left behind by an application update.
 5. If the failure repeats, the new error names the changed entries and the `Guard` value (`doubao`). Close that application and retry. Csaver will never recopy the changed files for you or weaken the check to make verification pass.
 6. If a journal already contains snapshot evidence, automatic recovery is refused. Keep both trees and the journal intact and resolve the transaction manually as described in the recovery section above.
 
@@ -117,7 +126,7 @@ Current builds add two **early-abort guards** before and during the copy; neithe
 
 - `Stabilizing` stage: before any file is copied, Csaver requires consecutive identical structural snapshots of the source. If the source keeps changing, it stops with `Source is not stable before copying` — no file is copied and no staging folder is created.
 - Copy-time re-check: periodically (on copy progress, at most every 5 seconds) Csaver re-checks the `Guard` process and the source's file/byte counts. If the application appears or the source statistics change, it stops with `Guard process appeared during copying` or `Source changed during copying`, before cutover.
-- The final snapshot comparison is unchanged and strictly fail-closed: no difference is ignored and no file is recopied. Every early abort happens while the journal is still `Copying`, before snapshot evidence is attached, so **Recover Incomplete Transaction** remains available.
+- The final snapshot comparison is unchanged and strictly fail-closed: no difference is ignored and no file is recopied. Every early abort happens while the journal is still `Copying`, before snapshot evidence is attached, so **Recover** (on the Migrate page) remains available.
 
 If closing the application still does not stop background helpers from rewriting `.skills` templates, use Windows Safe Mode.
 
@@ -129,7 +138,7 @@ Safe Mode starts Windows with a minimal driver and service set: third-party star
 
 1. Use the current release ZIP. Keep `config/` and `data/` next to `Csaver.exe`; do not delete journals, `_repair_conflicts`, or `_repair_backup`.
 2. Note the `DestRoot` volume (for example `D:`). Fixed NTFS data volumes stay mounted in Safe Mode; removable or BitLocker-locked volumes may not.
-3. A `RecoveryRequired` journal blocks a new migration. Run **Recover Incomplete Transaction** for the failed task before entering Safe Mode, or immediately after booting into it.
+3. A `RecoveryRequired` journal blocks a new migration. Run **Recover** (on the Migrate page) for the failed task before entering Safe Mode, or immediately after booting into it.
 4. Plain Safe Mode is enough for a purely local migration. Choose **Safe Mode with Networking** only if you need network access.
 
 ### Enter Safe Mode (Windows 10 / 11, boot menu — one-shot)
@@ -156,7 +165,7 @@ shutdown /r /t 0
 
 1. Copy `Csaver.exe` with `config/` and `data/` to a folder on a fixed local volume.
 2. Right-click `Csaver.exe` → **Run as administrator** and accept the UAC prompt.
-3. Select only the affected task (for example `doubao-local`), run **Recover Incomplete Transaction** if a journal is pending, then **Preview Migration** and **Run Migration**. The three checks above now protect the whole copy.
+3. Select only the affected task (for example `doubao-local`), run **Recover** (on the Migrate page) if a journal is pending, then **Preview Migration** and **Run Migration**. The three checks above now protect the whole copy.
 4. Verify the Junction before leaving Safe Mode:
 
    ```powershell
