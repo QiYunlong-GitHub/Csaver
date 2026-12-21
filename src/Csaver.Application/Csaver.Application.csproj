@@ -5,5 +5,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Csaver.Core\Csaver.Core.csproj" />
+    <EmbeddedResource Include="Localization\en-US.json" LogicalName="Csaver.Localization.en-US.json" WithCulture="false" />
+    <EmbeddedResource Include="Localization\zh-CN.json" LogicalName="Csaver.Localization.zh-CN.json" WithCulture="false" />
+    <EmbeddedResource Include="Localization\engine.en-US.json" LogicalName="Csaver.Localization.engine.en-US.json" WithCulture="false" />
+    <EmbeddedResource Include="Localization\engine.zh-CN.json" LogicalName="Csaver.Localization.engine.zh-CN.json" WithCulture="false" />
   </ItemGroup>
 </Project>

@@ -16,6 +16,7 @@ public sealed class PortableWorkspace
         ImportsDirectory = Path.Combine(DataDirectory, "imports");
         WorkerResultsDirectory = Path.Combine(DataDirectory, "worker-results");
         LogsDirectory = Path.Combine(BaseDirectory, "logs");
+        UiSettingsPath = Path.Combine(DataDirectory, "ui-settings.json");
     }
 
     public string BaseDirectory { get; }
@@ -26,6 +27,7 @@ public sealed class PortableWorkspace
     public string ImportsDirectory { get; }
     public string WorkerResultsDirectory { get; }
     public string LogsDirectory { get; }
+    public string UiSettingsPath { get; }
 
     public void Initialize(string? defaultConfiguration = null)
     {
@@ -95,13 +97,28 @@ public sealed class PortableWorkspace
         }
         catch (Exception ex)
         {
-            throw new IOException($"Csaver must be extracted to a writable folder. Move it out of protected locations such as Program Files. ({ex.Message})", ex);
+            throw new WorkspaceNotWritableException(ex);
         }
     }
 }
 
+// Its own type so the window can show the message in the user's language; the English message is unchanged.
+public sealed class WorkspaceNotWritableException(Exception inner)
+    : IOException($"Csaver must be extracted to a writable folder. Move it out of protected locations such as Program Files. ({inner.Message})", inner);
+
 public static class DestinationRootRegistry
 {
+    // The folder that holds a destination's quarantine and rollback journals. A destination inside an AppDataMoved folder uses
+    // that folder. Any other destination uses the folder that contains it. The engine uses this same rule.
+    public static string RootOf(string destination)
+    {
+        const string marker = "\\AppDataMoved";
+        var full = Path.GetFullPath(destination);
+        var index = full.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (index >= 0 && (full.Length == index + marker.Length || full[index + marker.Length] == '\\')) return full[..(index + marker.Length)];
+        return Path.GetDirectoryName(full) ?? Path.GetPathRoot(full)!;
+    }
+
     public static IEnumerable<string> DiscoverRoots(IEnumerable<string>? additional = null)
     {
         var values = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

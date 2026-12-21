@@ -15,13 +15,15 @@ public sealed class HistoryService(PortableWorkspace workspace)
 
     public void MarkRollbackConsumed(HistoryRecord record)
     {
+        var consumed = EngineText.RollbackConsumed();
         Save(new HistoryRecord
         {
             HistoryId = record.HistoryId, OperationId = record.OperationId, Kind = record.Kind, TaskId = record.TaskId, Group = record.Group,
             Source = record.Source, Destination = record.Destination, CanonicalSource = record.CanonicalSource, CanonicalDestination = record.CanonicalDestination,
             DestinationSource = record.DestinationSource, BroadRootAcknowledged = record.BroadRootAcknowledged, StartedUtc = record.StartedUtc, CompletedUtc = DateTimeOffset.UtcNow,
             FileCount = record.FileCount, SizeBytes = record.SizeBytes, Status = record.Status, TransactionState = record.TransactionState,
-            VerificationTier = record.VerificationTier, VerificationResult = record.VerificationResult, Detail = record.Detail + "; rollback consumed", Retryable = false,
+            VerificationTier = record.VerificationTier, VerificationResult = record.VerificationResult, Detail = record.Detail + ValidationDetails.Separator + consumed.English,
+            DetailParts = record.DetailParts?.Append(consumed).ToList(), Retryable = false,
             RollbackEligible = false, JournalPath = record.JournalPath, ManifestPath = record.ManifestPath, QuarantinePath = record.QuarantinePath,
             ConflictCount = record.ConflictCount, ResolvedTaskSetHash = record.ResolvedTaskSetHash, Imported = record.Imported
         });
@@ -134,7 +136,7 @@ public sealed class HistoryService(PortableWorkspace workspace)
         return false;
     }
 
-    private static List<Dictionary<string, string>> ParseCsv(string text)
+    public static List<Dictionary<string, string>> ParseCsv(string text)
     {
         var rows = ParseCsvRows(text);
         if (rows.Count == 0) return [];
@@ -177,5 +179,10 @@ public sealed class HistoryService(PortableWorkspace workspace)
     private static DateTimeOffset ParseDate(string value) => DateTimeOffset.TryParse(value, out var parsed) ? parsed : DateTimeOffset.MinValue;
     private static string StableId(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant()[..24];
     private static string Safe(string value) => string.Concat(value.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-    private static string Csv(string value) => '"' + value.Replace("\"", "\"\"") + '"';
+    // Spreadsheet programs evaluate cells that start with these characters as formulas.
+    private static string Csv(string value)
+    {
+        var safe = value.Length > 0 && "=+-@\t\r".Contains(value[0]) ? "'" + value : value;
+        return '"' + safe.Replace("\"", "\"\"") + '"';
+    }
 }

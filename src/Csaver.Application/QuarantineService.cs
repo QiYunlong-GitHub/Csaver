@@ -5,16 +5,51 @@ namespace Csaver.Application;
 
 public sealed class QuarantineService(ITreeService trees)
 {
-    public List<QuarantineEntry> Load()
+    // Reads the quarantine folders under the discovered roots and under the extra roots. A rollback keeps its quarantine in
+    // the root of the task's destination, and that root is not always a discovered one.
+    public List<QuarantineEntry> Load(IEnumerable<string>? extraRoots = null)
     {
         var output = new List<QuarantineEntry>();
-        foreach (var root in DestinationRootRegistry.DiscoverRoots())
+        foreach (var root in DestinationRootRegistry.DiscoverRoots(extraRoots))
         {
             var quarantineRoot = Path.Combine(root, ".csaver-quarantine");
             if (!Directory.Exists(quarantineRoot)) continue;
             foreach (var directory in Directory.EnumerateDirectories(quarantineRoot)) output.Add(Read(directory));
         }
         return output.OrderByDescending(x => x.CreatedUtc).ToList();
+    }
+
+    // The roots the configuration's destinations use: the destination root itself and the root each task's destination
+    // resolves to. A configuration that cannot be resolved contributes nothing here. The Migrate page reports that problem.
+    public static List<string> RootsFor(PortableWorkspace workspace, ConfigurationService configurations, TaskResolver resolver)
+    {
+        var roots = new List<string>();
+        var loaded = configurations.LoadFile(workspace.ConfigurationPath);
+        if (!loaded.IsValid || loaded.Configuration is null) return roots;
+        if (!string.IsNullOrWhiteSpace(loaded.Configuration.DestRoot)) roots.Add(loaded.Configuration.DestRoot);
+
+        List<ResolvedMigrationTask> resolved;
+        try
+        {
+            resolved = resolver.Resolve(loaded.Configuration);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidDataException or InvalidOperationException or IOException or NotSupportedException)
+        {
+            return roots;
+        }
+
+        foreach (var task in resolved)
+        {
+            try
+            {
+                roots.Add(DestinationRootRegistry.RootOf(task.Destination));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+            {
+                // A destination that cannot be a path contributes nothing.
+            }
+        }
+        return roots;
     }
 
     private QuarantineEntry Read(string directory)
@@ -28,8 +63,8 @@ public sealed class QuarantineService(ITreeService trees)
             var root = document.RootElement;
             var stored = Get(root, "StoredPath", payload);
             if (!Path.GetFullPath(stored).Equals(Path.GetFullPath(payload), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("StoredPath does not match the indexed payload path.");
-            if (!Directory.Exists(payload)) throw new InvalidDataException("Quarantine payload is missing.");
+                throw EngineException.BadData(null, EngineText.StoredPathMismatch());
+            if (!Directory.Exists(payload)) throw EngineException.BadData(null, EngineText.QuarantinePayloadMissing());
             long? bytes = null;
             if (Directory.Exists(payload)) bytes = trees.GetStatistics(payload).Bytes;
             var journalPath = Get(root, "Journal", Get(root, "JournalPath", string.Empty));

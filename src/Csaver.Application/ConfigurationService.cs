@@ -13,7 +13,7 @@ public sealed class ConfigurationService
         try { return Parse(File.ReadAllText(path)); }
         catch (Exception ex)
         {
-            return new ConfigurationLoadResult { Issues = [new("ConfigurationReadFailed", ex.Message)] };
+            return new ConfigurationLoadResult { Issues = [new("ConfigurationReadFailed", ex.Message, Args: [ex.Message])] };
         }
     }
 
@@ -34,7 +34,7 @@ public sealed class ConfigurationService
                 if (!TryGetUniqueProperty(document.RootElement, "Tasks", out tasksElement, out var tasksAmbiguous))
                 {
                     return tasksAmbiguous
-                        ? Invalid(json, "AmbiguousRootProperty", "Configuration contains multiple Tasks properties that differ only by letter case.")
+                        ? Invalid(json, "AmbiguousRootProperty", "Configuration contains multiple Tasks properties that differ only by letter case.", ["Tasks"])
                         : Invalid(json, "TopLevelShapeInvalid", "Configuration must be an array or an object containing Tasks.");
                 }
 
@@ -46,7 +46,7 @@ public sealed class ConfigurationService
                 }
                 else if (destinationAmbiguous)
                 {
-                    issues.Add(new("AmbiguousRootProperty", "Configuration contains multiple DestRoot properties that differ only by letter case."));
+                    issues.Add(new("AmbiguousRootProperty", "Configuration contains multiple DestRoot properties that differ only by letter case.", Args: ["DestRoot"]));
                 }
             }
             else
@@ -68,7 +68,7 @@ public sealed class ConfigurationService
             {
                 if (element.ValueKind != JsonValueKind.Object)
                 {
-                    issues.Add(new("TaskShapeInvalid", $"Task {index} must be an object.", TaskId: $"task[{index}]"));
+                    issues.Add(new("TaskShapeInvalid", $"Task {index} must be an object.", TaskId: $"task[{index}]", Args: [index.ToString(System.Globalization.CultureInfo.InvariantCulture)]));
                     index++;
                     continue;
                 }
@@ -77,7 +77,7 @@ public sealed class ConfigurationService
                 try { task = element.Deserialize<MigrationTaskDefinition>(JsonDefaults.Options); }
                 catch (Exception ex)
                 {
-                    issues.Add(new("TaskTypeInvalid", $"Task {index}: {ex.Message}", TaskId: $"task[{index}]"));
+                    issues.Add(new("TaskTypeInvalid", $"Task {index}: {ex.Message}", TaskId: $"task[{index}]", Args: [index.ToString(System.Globalization.CultureInfo.InvariantCulture), ex.Message]));
                     index++;
                     continue;
                 }
@@ -86,7 +86,7 @@ public sealed class ConfigurationService
                 task.TaskId = string.IsNullOrWhiteSpace(task.TaskId) ? $"task[{index}]/{task.Group}" : task.TaskId.Trim();
                 foreach (var property in element.EnumerateObject())
                     if (!knownProperties.Contains(property.Name))
-                        issues.Add(new("UnknownTaskProperty", $"Task {index}: unknown property '{property.Name}' is ignored.", IssueSeverity.Warning, TaskId: task.TaskId));
+                        issues.Add(new("UnknownTaskProperty", $"Task {index}: unknown property '{property.Name}' is ignored.", IssueSeverity.Warning, TaskId: task.TaskId, Args: [index.ToString(System.Globalization.CultureInfo.InvariantCulture), property.Name]));
                 ValidateTask(task, index, identities, issues);
                 tasks.Add(task);
                 index++;
@@ -98,7 +98,7 @@ public sealed class ConfigurationService
         }
         catch (JsonException ex)
         {
-            return Invalid(json, "JsonMalformed", $"Invalid JSON at line {ex.LineNumber}, byte {ex.BytePositionInLine}: {ex.Message}");
+            return Invalid(json, "JsonMalformed", $"Invalid JSON at line {ex.LineNumber}, byte {ex.BytePositionInLine}: {ex.Message}", [$"{ex.LineNumber}", $"{ex.BytePositionInLine}", ex.Message]);
         }
     }
 
@@ -110,8 +110,22 @@ public sealed class ConfigurationService
         AtomicFiles.WriteText(path, normalized, backupExisting: true);
         var persisted = LoadFile(path);
         if (!persisted.IsValid)
-            throw new InvalidDataException("The saved configuration could not be reloaded: " + string.Join("; ", persisted.Issues.Select(x => x.Message)));
+            throw ReloadFailure(persisted.Issues);
         return new ConfigurationLoadResult { Configuration = persisted.Configuration, Issues = persisted.Issues, RawJson = normalized };
+    }
+
+    // Used when a saved file fails to load again. Keeps each problem's key and arguments so Chinese can name them.
+    public static InvalidDataException ReloadFailure(IEnumerable<ValidationIssue> issues)
+    {
+        var problems = ValidationDetails.Parts(issues);
+        var parts = new List<LocalizedText> { EngineText.SavedConfigurationNotReloaded() };
+        for (var i = 0; i < problems.Count; i++)
+        {
+            if (i > 0) parts.Add(EngineText.ClauseSeparator());
+            parts.Add(problems[i]);
+        }
+
+        return EngineException.BadData(null, parts.ToArray());
     }
 
     public string SerializeCanonical(MigrationConfiguration configuration) =>
@@ -150,8 +164,8 @@ public sealed class ConfigurationService
     private static void ValidateTask(MigrationTaskDefinition task, int index, HashSet<string> identities, List<ValidationIssue> issues)
     {
         var id = task.TaskId ?? $"task[{index}]";
-        if (string.IsNullOrWhiteSpace(task.Group)) issues.Add(new("GroupRequired", $"Task {index} requires a Group.", TaskId: id));
-        if (!identities.Add(id)) issues.Add(new("DuplicateTaskIdentity", $"Duplicate task identity: {id}.", TaskId: id));
+        if (string.IsNullOrWhiteSpace(task.Group)) issues.Add(new("GroupRequired", $"Task {index} requires a Group.", TaskId: id, Args: [index.ToString(System.Globalization.CultureInfo.InvariantCulture)]));
+        if (!identities.Add(id)) issues.Add(new("DuplicateTaskIdentity", $"Duplicate task identity: {id}.", TaskId: id, Args: [id]));
         if (string.IsNullOrWhiteSpace(task.Source) && (string.IsNullOrWhiteSpace(task.Root) || string.IsNullOrWhiteSpace(task.Rel)))
             issues.Add(new("SourceDefinitionMissing", "Task requires Source or both Root and Rel.", TaskId: id));
         if (!string.IsNullOrWhiteSpace(task.Source) && task.Source.IndexOf('\0') >= 0)
@@ -159,7 +173,7 @@ public sealed class ConfigurationService
         if (!string.IsNullOrWhiteSpace(task.Guard))
         {
             try { _ = new Regex(task.Guard, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant); }
-            catch (ArgumentException ex) { issues.Add(new("GuardRegexInvalid", ex.Message, TaskId: id)); }
+            catch (ArgumentException ex) { issues.Add(new("GuardRegexInvalid", ex.Message, TaskId: id, Args: [ex.Message])); }
         }
 
         var wildcardText = task.Source ?? task.Rel ?? string.Empty;
@@ -171,12 +185,12 @@ public sealed class ConfigurationService
         foreach (var value in task.TrustedReparsePoints ?? new List<string>())
         {
             if (!ReparsePointPaths.TryNormalizeDeclaration(value, out var path))
-                issues.Add(new("TrustedReparsePointInvalid", $"Task {index}: '{value}' is not an in-tree relative path.", TaskId: id));
+                issues.Add(new("TrustedReparsePointInvalid", $"Task {index}: '{value}' is not an in-tree relative path.", TaskId: id, Args: [index.ToString(System.Globalization.CultureInfo.InvariantCulture), value]));
             else normalized.Add(path);
         }
         task.TrustedReparsePoints = [.. normalized];
     }
 
-    private static ConfigurationLoadResult Invalid(string raw, string code, string message) =>
-        new() { RawJson = raw, Issues = [new(code, message)] };
+    private static ConfigurationLoadResult Invalid(string raw, string code, string message, IReadOnlyList<string>? args = null) =>
+        new() { RawJson = raw, Issues = [new(code, message, Args: args)] };
 }

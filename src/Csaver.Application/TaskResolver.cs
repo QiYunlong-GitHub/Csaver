@@ -44,13 +44,13 @@ public sealed class TaskResolver
 
         AddDynamicLark(output, destination);
         var sources = output.GroupBy(x => Normalize(x.Source), StringComparer.OrdinalIgnoreCase).ToList();
-        if (sources.Any(x => x.Count() > 1)) throw new InvalidOperationException("Resolved task set contains duplicate canonical sources.");
+        if (sources.Any(x => x.Count() > 1)) throw EngineException.Invalid(EngineText.DuplicateSources());
         var destinations = output.GroupBy(x => Normalize(x.Destination), StringComparer.OrdinalIgnoreCase).ToList();
-        if (destinations.Any(x => x.Count() > 1)) throw new InvalidOperationException("Resolved task set contains duplicate canonical destinations.");
+        if (destinations.Any(x => x.Count() > 1)) throw EngineException.Invalid(EngineText.DuplicateDestinations());
         for (var i = 0; i < output.Count; i++)
             for (var j = i + 1; j < output.Count; j++)
                 if (Relation(output[i].Source, output[j].Source) != "Disjoint" || Relation(output[i].Destination, output[j].Destination) != "Disjoint")
-                    throw new InvalidOperationException($"Resolved task set contains overlapping paths: {output[i].TaskId} and {output[j].TaskId}.");
+                    throw EngineException.Invalid(EngineText.OverlappingPaths(output[i].TaskId, output[j].TaskId));
         return output;
     }
 
@@ -58,8 +58,8 @@ public sealed class TaskResolver
     {
         var expanded = Environment.ExpandEnvironmentVariables(path.Trim());
         if (expanded.StartsWith('~')) expanded = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + expanded[1..];
-        if (expanded.Contains('%')) throw new InvalidOperationException($"Unresolved environment variable in path: {path}");
-        if (!Path.IsPathRooted(expanded)) throw new InvalidOperationException($"Path must be absolute: {path}");
+        if (expanded.Contains('%')) throw EngineException.Invalid(EngineText.UnresolvedVariable(path));
+        if (!Path.IsPathRooted(expanded)) throw EngineException.Invalid(EngineText.PathNotAbsolute(path));
         var full = Path.GetFullPath(expanded);
         var root = Path.GetPathRoot(full);
         return string.Equals(full.TrimEnd('\\', '/'), root?.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)
@@ -91,17 +91,17 @@ public sealed class TaskResolver
         else
         {
             var basePath = task.Root is not null && roots.TryGetValue(task.Root, out var mapped) ? mapped : task.Root;
-            if (string.IsNullOrWhiteSpace(basePath)) throw new InvalidOperationException($"Root cannot be resolved for {task.TaskId}.");
+            if (string.IsNullOrWhiteSpace(basePath)) throw EngineException.Invalid(EngineText.RootUnresolved(task.TaskId ?? string.Empty));
             source = Path.Combine(ExpandPath(basePath), task.Rel ?? string.Empty);
         }
 
         source = Environment.ExpandEnvironmentVariables(source);
         if (!source.Contains('*') && !source.Contains('?')) return [ExpandPath(source)];
-        var parent = Path.GetDirectoryName(source) ?? throw new InvalidOperationException("Wildcard parent is unavailable.");
+        var parent = Path.GetDirectoryName(source) ?? throw EngineException.Invalid(EngineText.WildcardParentUnavailable());
         var pattern = Path.GetFileName(source);
-        if (pattern.Contains('\\') || pattern.Contains('/')) throw new InvalidOperationException("Wildcards are final-component only.");
+        if (pattern.Contains('\\') || pattern.Contains('/')) throw EngineException.Invalid(EngineText.WildcardNotFinal());
         var matches = Directory.Exists(parent) ? Directory.EnumerateDirectories(parent, pattern, SearchOption.TopDirectoryOnly).Select(ExpandPath).ToList() : [];
-        if (matches.Count == 0) throw new InvalidOperationException($"Wildcard task has no matches: {source}");
+        if (matches.Count == 0) throw EngineException.Invalid(EngineText.WildcardNoMatches(source));
         return matches;
     }
 

@@ -9,7 +9,7 @@ public static class AtomicFiles
     public static void WriteText(string path, string content, bool backupExisting = false)
     {
         var fullPath = Path.GetFullPath(path);
-        var directory = Path.GetDirectoryName(fullPath) ?? throw new InvalidOperationException("File parent is unavailable.");
+        var directory = Path.GetDirectoryName(fullPath) ?? throw EngineException.Invalid(EngineText.FileParentUnavailable());
         Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         try

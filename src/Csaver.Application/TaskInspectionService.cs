@@ -20,12 +20,12 @@ public sealed class TaskInspectionService(IJunctionService junctions, ITreeServi
         }
         catch (Exception ex)
         {
-            issues.Add(new("CanonicalPathUnavailable", ex.Message, TaskId: task.TaskId));
+            issues.Add(new("CanonicalPathUnavailable", ex.Message, TaskId: task.TaskId, Args: [ex.Message]));
             return new TaskInspection { Task = task, PathState = "Invalid", Issues = issues };
         }
 
         var relation = TaskResolver.Relation(source, destination);
-        if (relation != "Disjoint") issues.Add(new("SourceDestinationOverlap", $"Unsafe path relationship: {relation}.", TaskId: task.TaskId));
+        if (relation != "Disjoint") issues.Add(new("SourceDestinationOverlap", $"Unsafe path relationship: {relation}.", TaskId: task.TaskId, Args: [relation]));
         InspectAncestors(source, includeFinal: false, task.TaskId, issues);
         InspectAncestors(destination, includeFinal: true, task.TaskId, issues);
         if (task.IsBroadRoot)
@@ -74,9 +74,9 @@ public sealed class TaskInspectionService(IJunctionService junctions, ITreeServi
                     var root = Path.GetPathRoot(path) ?? string.Empty;
                     var drive = new DriveInfo(root);
                     if (!drive.IsReady || !drive.DriveFormat.Equals("NTFS", StringComparison.OrdinalIgnoreCase))
-                        issues.Add(new("NtfsRequired", $"Mutating Junction operations require NTFS: {root}", TaskId: task.TaskId));
+                        issues.Add(new("NtfsRequired", $"Mutating Junction operations require NTFS: {root}", TaskId: task.TaskId, Args: [root]));
                 }
-                catch (Exception ex) { issues.Add(new("VolumeInspectionFailed", ex.Message, TaskId: task.TaskId, Retryable: true)); }
+                catch (Exception ex) { issues.Add(new("VolumeInspectionFailed", ex.Message, TaskId: task.TaskId, Retryable: true, Args: [ex.Message])); }
             }
         }
 
@@ -95,10 +95,10 @@ public sealed class TaskInspectionService(IJunctionService junctions, ITreeServi
             bytes = scan.Bytes;
             reparsePoints.AddRange(scan.UndeclaredReparsePoints);
             if (scan.UndeclaredReparsePoints.Count > 0)
-                issues.Add(new($"{scope}ScanFailed", $"{scope} scan: {DescribeReparsePoints(scan.UndeclaredReparsePoints)}", TaskId: taskId, Retryable: true));
+                issues.Add(new($"{scope}ScanFailed", $"{scope} scan: {DescribeReparsePoints(scan.UndeclaredReparsePoints)}", TaskId: taskId, Retryable: true, Args: [scope, "", DescribeReparsePoints(scan.UndeclaredReparsePoints)]));
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { issues.Add(new($"{scope}ScanFailed", $"{scope} scan failed: {ex.Message}", TaskId: taskId, Retryable: true)); }
+        catch (Exception ex) { issues.Add(new($"{scope}ScanFailed", $"{scope} scan failed: {ex.Message}", TaskId: taskId, Retryable: true, Args: [scope, "failed", ex.Message])); }
     }
 
     private static string DescribeReparsePoints(IReadOnlyList<string> paths) =>
@@ -118,7 +118,7 @@ public sealed class TaskInspectionService(IJunctionService junctions, ITreeServi
             var info = junctions.Inspect(current);
             if (info.Exists && info.IsReparsePoint)
             {
-                issues.Add(new("UnsafeAncestorReparsePoint", $"Path traverses a reparse point: {current}", TaskId: taskId));
+                issues.Add(new("UnsafeAncestorReparsePoint", $"Path traverses a reparse point: {current}", TaskId: taskId, Args: [current]));
                 return;
             }
             if (!info.Exists) return;
