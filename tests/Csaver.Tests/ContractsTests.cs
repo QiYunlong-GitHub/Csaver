@@ -3,6 +3,7 @@ using System.Security.Principal;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Csaver.Application;
 using Csaver.Core;
+using Csaver.Presentation;
 using Csaver.Windows;
 
 namespace Csaver.Tests;
@@ -807,6 +808,37 @@ public sealed class MigrationTransactionTests
         StringAssert.Contains(result.Tasks.Single().Detail, "Destination scan");
         StringAssert.Contains(result.Tasks.Single().Detail, "Unsafe reparse point encountered");
         Assert.AreEqual(1, trees.DestinationScans);
+
+        // The engine keeps the issue text as parts, so another language can show the same issue.
+        var row = result.Tasks.Single();
+        Assert.IsNotNull(row.DetailParts);
+        Assert.AreEqual(row.Detail, string.Join(ValidationDetails.Separator, row.DetailParts.Select(x => x.English)));
+        var chinese = new Localizer(new LocalizationService());
+        chinese.SetCulture("zh-CN");
+        StringAssert.StartsWith(ResultDetail.For(chinese, row.DetailParts, row.Detail), "目标目录扫描：");
+    }
+
+    [TestMethod]
+    public async Task AMigrationPreflightFailureIsSavedWithItsParts()
+    {
+        using var folder = new TempFolder();
+        var source = Directory.CreateDirectory(System.IO.Path.Combine(folder.Path, "source")).FullName;
+        var destination = System.IO.Path.Combine(folder.Path, "destination");
+        Directory.CreateDirectory(destination);
+        var trees = new RecordingTreeService(destination);
+        var workspace = new PortableWorkspace(folder.Path);
+        workspace.Initialize(Configuration(source, destination));
+        var engine = new NativeOperationEngine(new FakeJunctionService(), trees, new ConfigurationService(), new TaskResolver(), new JournalStore());
+
+        var result = await engine.ExecuteAsync(Request(workspace, OperationKind.Migrate));
+
+        var row = result.Tasks.Single();
+        Assert.AreEqual("PREFLIGHT_FAILED", row.Status);
+        var saved = new HistoryService(workspace).Load(false).Single();
+        Assert.AreEqual(row.Detail, saved.Detail);
+        Assert.IsNotNull(saved.DetailParts);
+        CollectionAssert.AreEqual(row.DetailParts!.Select(x => x.Key).ToArray(), saved.DetailParts.Select(x => x.Key).ToArray());
+        Assert.AreEqual(row.Detail, string.Join(ValidationDetails.Separator, saved.DetailParts.Select(x => x.English)));
     }
 
     [TestMethod]
@@ -827,6 +859,7 @@ public sealed class MigrationTransactionTests
         Assert.IsFalse(result.Success, result.Message);
         Assert.AreEqual("FAIL_TRANSACTION", result.Tasks.Single().Status);
         StringAssert.Contains(result.Tasks.Single().Detail, "locked or unreadable");
+        Assert.AreEqual(result.Tasks.Single().Detail, EngineException.Join(result.Tasks.Single().DetailParts!), "The engine must attach the same text it writes to Detail.");
         var journalPath = Directory.GetFiles(System.IO.Path.Combine(folder.Path, ".csaver-journal"), "forward-*.json").Single();
         var journalText = File.ReadAllText(journalPath);
         Assert.IsFalse(journalText.Contains("\"SourceSnapshot\": {") || journalText.Contains("\"DestinationSnapshot\": {"),

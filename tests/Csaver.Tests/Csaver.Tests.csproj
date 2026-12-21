@@ -13,5 +13,6 @@
     <ProjectReference Include="..\..\src\Csaver.Core\Csaver.Core.csproj" />
     <ProjectReference Include="..\..\src\Csaver.Application\Csaver.Application.csproj" />
     <ProjectReference Include="..\..\src\Csaver.Windows\Csaver.Windows.csproj" />
+    <ProjectReference Include="..\..\src\Csaver.Presentation\Csaver.Presentation.csproj" />
   </ItemGroup>
 </Project>

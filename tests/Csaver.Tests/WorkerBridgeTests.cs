@@ -317,7 +317,7 @@ public sealed class WorkerBridgeTests
         Assert.IsTrue(WorkerResultStore.TryWrite(workspace, request,
             new OperationResult { OperationId = request.OperationId, Kind = request.Kind, Success = true }));
 
-        var restored = WorkerClient.RestoreDisconnected(workspace, request, "IPC pipe read failed: simulated broken pipe");
+        var restored = WorkerClient.RestoreDisconnected(workspace, request, LocalizedText.Plain("IPC pipe read failed: simulated broken pipe"));
 
         Assert.IsFalse(restored.StateUnknown);
         StringAssert.Contains(restored.Message, "restored from durable worker result");
