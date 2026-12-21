@@ -25,12 +25,12 @@
     { "TaskId": "doubao-local", "Group": "Doubao", "Root": "Local", "Rel": "Doubao", "Guard": "doubao" },
     { "TaskId": "doubao-router", "Group": "Doubao", "Root": "Local", "Rel": "DoubaoLinkRouter", "Guard": "doubao" },
     { "TaskId": "doubao-home", "Group": "Doubao", "Root": "Home", "Rel": "Doubao", "Guard": "doubao" },
-    { "TaskId": "wechat", "Group": "WeChat", "Root": "Roaming", "Rel": "Tencent", "Guard": "tencent" },
+    { "TaskId": "wechat", "Group": "WeChat", "Root": "Roaming", "Rel": "Tencent", "Guard": "tencent|wechat|weixin" },
     { "TaskId": "chrome", "Group": "Chrome", "Root": "Local", "Rel": "Google", "Guard": "chrome|google" },
     { "TaskId": "wps", "Group": "WPS", "Root": "Roaming", "Rel": "kingsoft", "Guard": "wps|kingsoft" },
     { "TaskId": "vscode", "Group": "VSCode", "Root": "Home", "Rel": ".vscode", "Guard": "code|vscode" },
     { "TaskId": "cua", "Group": "Cua", "Root": "Home", "Rel": ".cua-driver", "Guard": "cua" },
-    { "TaskId": "wechat-data", "Group": "WeChatData", "Root": "Documents", "Rel": "WeChat Files", "Guard": "wechat" },
+    { "TaskId": "wechat-data", "Group": "WeChatData", "Root": "Documents", "Rel": "WeChat Files", "Guard": "wechat|weixin" },
     { "TaskId": "example", "Group": "Example", "Source": "%USERPROFILE%\\AppData\\Local\\SomeApp", "Dest": "E:\\Moved\\SomeApp", "Guard": "", "Disabled": true }
   ]
 }
