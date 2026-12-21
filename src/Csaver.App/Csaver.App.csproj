@@ -15,6 +15,9 @@
     <ProjectReference Include="..\Csaver.Core\Csaver.Core.csproj" />
     <ProjectReference Include="..\Csaver.Application\Csaver.Application.csproj" />
     <ProjectReference Include="..\Csaver.Windows\Csaver.Windows.csproj" />
+    <ProjectReference Include="..\Csaver.Presentation\Csaver.Presentation.csproj" />
     <EmbeddedResource Include="..\..\resources\migration-tasks.json" Link="Resources\migration-tasks.json" LogicalName="Csaver.DefaultMigrationTasks.json" />
+    <Resource Include="..\..\resources\Csaver.ico" Link="Assets\Csaver.ico" />
+    <Resource Include="..\..\resources\Csaver-256.png" Link="Assets\Csaver-256.png" />
   </ItemGroup>
 </Project>

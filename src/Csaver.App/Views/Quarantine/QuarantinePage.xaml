@@ -1,0 +1,36 @@
+<UserControl x:Class="Csaver.App.Views.Quarantine.QuarantinePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:Csaver.App.Localization">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel Margin="36,0,36,28">
+
+      <TextBlock Text="{loc:Text Quarantine.Hint}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,12,0,12" />
+
+      <WrapPanel Margin="0,0,0,8">
+        <Button Content="{loc:Text Refresh}" Command="{Binding RefreshCommand}" Margin="0,0,8,8" />
+        <Button Content="{loc:Text Common.OpenFolder}" Command="{Binding OpenFolderCommand}" Margin="0,0,24,8" />
+        <TextBlock Text="{loc:Text Quarantine.CleanupUnavailable}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,8" />
+      </WrapPanel>
+      <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,0,8" />
+
+      <!-- Each entry keeps the former destination it was moved from. -->
+      <DataGrid ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}" AutoGenerateColumns="False" IsReadOnly="True"
+                CanUserAddRows="False" MinHeight="260" AutomationProperties.Name="{loc:Text Quarantine}">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="{loc:Text Column.QuarantineId}" Binding="{Binding Entry.QuarantineId}" Width="160" />
+          <DataGridTextColumn Header="{loc:Text Column.OperationId}" Binding="{Binding Entry.OperationId}" Width="160" />
+          <DataGridTextColumn Header="{loc:Text Column.FormerDestination}" Binding="{Binding Entry.OriginalPath}" Width="260" />
+          <DataGridTextColumn Header="{loc:Text Column.StoredAt}" Binding="{Binding Entry.StoredPath}" Width="260" />
+          <DataGridTextColumn Header="{loc:Text Column.CreatedLocal}" Binding="{Binding CreatedText}" Width="150" />
+          <DataGridTextColumn Header="{loc:Text Column.Size}" Binding="{Binding SizeText}" Width="110" />
+          <DataGridTextColumn Header="{loc:Text Column.State}" Binding="{Binding Entry.State}" Width="110" />
+          <DataGridTextColumn Header="{loc:Text Column.JournalState}" Binding="{Binding Entry.JournalState}" Width="150" />
+          <DataGridTextColumn Header="{loc:Text Column.PayloadExists}" Binding="{Binding PayloadText}" Width="110" />
+          <DataGridTextColumn Header="{loc:Text Column.Error}" Binding="{Binding Entry.Error}" Width="240" />
+        </DataGrid.Columns>
+      </DataGrid>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

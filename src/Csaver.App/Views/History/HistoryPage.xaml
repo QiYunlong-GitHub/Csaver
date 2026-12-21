@@ -1,0 +1,111 @@
+<UserControl x:Class="Csaver.App.Views.History.HistoryPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:Csaver.App.Localization">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+  </UserControl.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel Margin="36,0,36,28">
+
+      <TextBlock Text="{loc:Text History.Hint}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,12,0,12" />
+
+      <WrapPanel Margin="0,0,0,8">
+        <TextBlock Text="{loc:Text History.FilterLabel}" VerticalAlignment="Center" Margin="0,0,8,8" />
+        <ComboBox ItemsSource="{Binding Filters}" DisplayMemberPath="Label" SelectedValuePath="Filter" SelectedValue="{Binding Filter}"
+                  MinWidth="180" Margin="0,0,24,8" />
+        <CheckBox IsChecked="{Binding BroadRootAcknowledged}" Content="{loc:Text BroadAck}" VerticalAlignment="Center" Margin="0,0,0,8" />
+      </WrapPanel>
+
+      <WrapPanel Margin="0,0,0,8">
+        <Button Content="{loc:Text Refresh}" Command="{Binding RefreshCommand}" Margin="0,0,8,8" />
+        <Button Content="{loc:Text History.SelectEligible}" Command="{Binding SelectEligibleCommand}" Margin="0,0,8,8" />
+        <Button Content="{loc:Text SelectNone}" Command="{Binding SelectNoneCommand}" Margin="0,0,24,8" />
+        <Button Content="{loc:Text Command.PreviewRollback}" Command="{Binding PreviewCommand}" Margin="0,0,8,8" />
+        <Button Content="{loc:Text Command.Rollback}" Command="{Binding RollbackCommand}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,8" />
+        <Button Content="{loc:Text Common.Cancel}" Command="{Binding CancelCommand}" Margin="0,0,24,8" />
+        <Button Content="{loc:Text Export}" Click="ExportButton_OnClick" Margin="0,0,8,8" />
+      </WrapPanel>
+      <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,0,8" />
+
+      <!-- Records. A checkbox is enabled only for a record that the read-only check reported as a candidate. -->
+      <ListView ItemsSource="{Binding Visible}" SelectedItem="{Binding Selected}" MinHeight="260"
+                AutomationProperties.Name="{loc:Text History.Records}">
+        <ListView.View>
+          <GridView>
+            <GridViewColumn Header="" Width="40">
+              <GridViewColumn.CellTemplate>
+                <DataTemplate>
+                  <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanRollBack}" />
+                </DataTemplate>
+              </GridViewColumn.CellTemplate>
+            </GridViewColumn>
+            <GridViewColumn Header="{loc:Text Column.TimeLocal}" Width="140" DisplayMemberBinding="{Binding StartedText}" />
+            <GridViewColumn Header="{loc:Text Column.Group}" Width="110" DisplayMemberBinding="{Binding Group}" />
+            <GridViewColumn Header="{loc:Text Column.Source}" Width="260">
+              <GridViewColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Source}" ToolTip="{Binding Source}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </GridViewColumn.CellTemplate>
+            </GridViewColumn>
+            <GridViewColumn Header="{loc:Text Column.Status}" Width="140" DisplayMemberBinding="{Binding StatusLabel}" />
+            <GridViewColumn Header="{loc:Text Column.CanRollBack}" Width="180">
+              <GridViewColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Eligibility}" ToolTip="{Binding BlockedReason}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </GridViewColumn.CellTemplate>
+            </GridViewColumn>
+          </GridView>
+        </ListView.View>
+      </ListView>
+
+      <!-- The selected record in full, including the reason a record cannot be rolled back -->
+      <Border Style="{StaticResource CardBorderStyle}" Margin="0,16,0,0">
+        <StackPanel>
+          <TextBlock Text="{loc:Text History.Detail.Title}" Style="{StaticResource CardTitleTextStyle}" FontWeight="SemiBold" />
+          <TextBox Text="{Binding DetailText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                   MinHeight="200" Margin="0,8,0,0" FontSize="12" />
+        </StackPanel>
+      </Border>
+
+      <!-- Last preview or rollback -->
+      <Border Style="{StaticResource CardBorderStyle}" Margin="0,16,0,0">
+        <StackPanel>
+          <TextBlock Text="{loc:Text History.Results}" Style="{StaticResource CardTitleTextStyle}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding ResultSummary}" TextWrapping="Wrap" Margin="0,8,0,0" />
+          <ItemsControl ItemsSource="{Binding Results}" Margin="0,8,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="0,6,0,0">
+                  <StackPanel Orientation="Horizontal">
+                    <Border Style="{StaticResource BadgeBorderStyle}" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding StatusLabel}" FontSize="12" />
+                    </Border>
+                    <TextBlock Text="{Binding Source}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding Destination}" Style="{StaticResource CardDescriptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Progress and the operation log -->
+      <Border Style="{StaticResource CardBorderStyle}" Margin="0,16,0,0">
+        <StackPanel>
+          <TextBlock Text="{loc:Text History.Progress}" Style="{StaticResource CardTitleTextStyle}" FontWeight="SemiBold" />
+          <ProgressBar IsIndeterminate="True" Margin="0,8,0,0" Visibility="{Binding Runner.IsRunning, Converter={StaticResource VisibleWhenTrue}}" />
+          <TextBlock Text="{Binding Runner.Stage}" FontWeight="SemiBold" Margin="0,8,0,0" />
+          <TextBlock Text="{Binding Runner.Message}" TextWrapping="Wrap" Style="{StaticResource CardDescriptionTextStyle}" />
+          <TextBlock Text="{loc:Text History.Log}" Style="{StaticResource CardTitleTextStyle}" FontWeight="SemiBold" Margin="0,12,0,4" />
+          <ListBox ItemsSource="{Binding Runner.Log}" MaxHeight="220" Focusable="False" FontFamily="Consolas" FontSize="12" />
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

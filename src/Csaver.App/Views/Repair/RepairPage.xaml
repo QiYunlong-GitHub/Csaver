@@ -1,0 +1,142 @@
+<UserControl x:Class="Csaver.App.Views.Repair.RepairPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:Csaver.App.Localization">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+  </UserControl.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel Margin="36,0,36,28">
+
+      <TextBlock Text="{loc:Text Repair.Hint}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,12,0,12" />
+
+      <WrapPanel Margin="0,0,0,8">
+        <TextBlock Text="{loc:Text Repair.Policy}" VerticalAlignment="Center" Margin="0,0,8,8" />
+        <ComboBox ItemsSource="{Binding Policies}" DisplayMemberPath="Label" SelectedValuePath="Policy" SelectedValue="{Binding Policy}"
+                  MinWidth="180" Margin="0,0,24,8" />
+        <CheckBox IsChecked="{Binding AbortOnConflict}" Content="{loc:Text Repair.AbortOnConflict}" VerticalAlignment="Center" Margin="0,0,24,8" />
+        <CheckBox IsChecked="{Binding BroadRootAcknowledged}" Content="{loc:Text BroadAck}" VerticalAlignment="Center" Margin="0,0,0,8" />
+      </WrapPanel>
+
+      <WrapPanel Margin="0,0,0,8">
+        <Button Content="{loc:Text Refresh}" Command="{Binding RefreshCommand}" Margin="0,0,8,8" />
+        <Button Content="{loc:Text Repair.SelectRepairable}" Command="{Binding SelectRepairableCommand}" Margin="0,0,8,8" />
+        <Button Content="{loc:Text SelectNone}" Command="{Binding SelectNoneCommand}" Margin="0,0,24,8" />
+        <Button Content="{loc:Text Command.PreviewRepair}" Command="{Binding PreviewCommand}" Margin="0,0,8,8" />
+        <Button Content="{loc:Text Command.Repair}" Command="{Binding RunCommand}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,8" />
+        <Button Content="{loc:Text Common.Cancel}" Command="{Binding CancelCommand}" Margin="0,0,8,8" />
+      </WrapPanel>
+      <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,0,8" />
+
+      <!-- Configured tasks. A task whose source is a wrong Junction or a plain folder is highlighted. -->
+      <ItemsControl ItemsSource="{Binding Tasks}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Margin="0,4,0,0">
+              <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding NeedsRepair}" Value="True">
+                      <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
+                      <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Border.Style>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="{Binding TaskId}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Source}" Style="{StaticResource CardDescriptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Destination}" Style="{StaticResource CardDescriptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Border Grid.Column="2" Style="{StaticResource BadgeBorderStyle}" Margin="12,0,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding PathStateLabel}" FontSize="12" />
+                </Border>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <!-- Last preview or repair: status, conflict count, and where the archive and backup copies went -->
+      <Border Style="{StaticResource CardBorderStyle}" Margin="0,16,0,0">
+        <StackPanel>
+          <TextBlock Text="{loc:Text Repair.Results}" Style="{StaticResource CardTitleTextStyle}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding ResultSummary}" TextWrapping="Wrap" Margin="0,8,0,0" />
+          <ItemsControl ItemsSource="{Binding Results}" Margin="0,8,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,6,0,0">
+                  <StackPanel>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding TaskId}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <Border.Style>
+                          <Style TargetType="Border" BasedOn="{StaticResource BadgeBorderStyle}">
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Tone}" Value="Success">
+                                <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
+                                <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding Tone}" Value="Attention">
+                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
+                                <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding Tone}" Value="Failure">
+                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
+                                <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding StatusLabel}" FontSize="12" />
+                      </Border>
+                      <TextBlock Grid.Column="2" Text="{Binding ConflictText}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <TextBlock Text="{Binding Source}" Style="{StaticResource CardDescriptionTextStyle}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                Visibility="{Binding HasArchive, Converter={StaticResource VisibleWhenTrue}}">
+                      <TextBlock Text="{loc:Text Repair.ArchiveLabel}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                      <TextBlock Text="{Binding ArchivePath}" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0"
+                                Visibility="{Binding HasBackup, Converter={StaticResource VisibleWhenTrue}}">
+                      <TextBlock Text="{loc:Text Repair.BackupLabel}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                      <TextBlock Text="{Binding BackupPath}" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,4,0,0" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Progress and the operation log -->
+      <Border Style="{StaticResource CardBorderStyle}" Margin="0,16,0,0">
+        <StackPanel>
+          <TextBlock Text="{loc:Text Repair.Progress}" Style="{StaticResource CardTitleTextStyle}" FontWeight="SemiBold" />
+          <ProgressBar IsIndeterminate="True" Margin="0,8,0,0" Visibility="{Binding Runner.IsRunning, Converter={StaticResource VisibleWhenTrue}}" />
+          <TextBlock Text="{Binding Runner.Stage}" FontWeight="SemiBold" Margin="0,8,0,0" />
+          <TextBlock Text="{Binding Runner.Message}" TextWrapping="Wrap" Style="{StaticResource CardDescriptionTextStyle}" />
+          <TextBlock Text="{loc:Text Repair.Log}" Style="{StaticResource CardTitleTextStyle}" FontWeight="SemiBold" Margin="0,12,0,4" />
+          <ListBox ItemsSource="{Binding Runner.Log}" MaxHeight="220" Focusable="False" FontFamily="Consolas" FontSize="12" />
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,177 @@
+<UserControl x:Class="Csaver.App.Views.Configuration.ConfigurationPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:Csaver.App.Localization">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+  </UserControl.Resources>
+  <Grid Margin="36,0,36,28">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0">
+      <Grid Margin="0,0,0,12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="{loc:Text Config.Hint}" Style="{StaticResource CardDescriptionTextStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="24,0,0,0">
+          <Button Content="{loc:Text Config.View.Form}" Command="{Binding ShowFormCommand}" Margin="0,0,8,0" />
+          <Button Content="{loc:Text Config.View.Json}" Command="{Binding ShowJsonCommand}" />
+        </StackPanel>
+      </Grid>
+      <Grid Margin="0,0,0,12" Visibility="{Binding IsFormView, Converter={StaticResource VisibleWhenTrue}}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="{loc:Text Config.DestinationRoot}" VerticalAlignment="Center" Margin="0,0,12,0" />
+        <TextBox Grid.Column="1" Text="{Binding DestinationRoot, UpdateSourceTrigger=PropertyChanged}" />
+        <Button Grid.Column="2" Content="{loc:Text Config.Choose}" Command="{Binding ChooseDestinationCommand}" Margin="8,0,0,0" />
+      </Grid>
+    </StackPanel>
+
+    <Grid Grid.Row="1" Visibility="{Binding IsFormView, Converter={StaticResource VisibleWhenTrue}}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="280" />
+        <ColumnDefinition Width="16" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <DockPanel>
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <Button Content="{loc:Text Config.AddFolder}" Command="{Binding AddFolderCommand}" Margin="0,0,8,8" />
+          <Button Content="{loc:Text Config.RemoveTask}" Command="{Binding RemoveTaskCommand}" Margin="0,0,0,8" />
+        </WrapPanel>
+        <ListBox ItemsSource="{Binding Tasks}" SelectedItem="{Binding Selected}" AutomationProperties.Name="{loc:Text Config.Tasks}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="0,4">
+                <TextBlock Text="{Binding TaskId}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Group}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="{loc:Text Config.Migrated}" FontSize="12" Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                           Visibility="{Binding IsMigrated, Converter={StaticResource VisibleWhenTrue}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+
+      <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False"
+                    Visibility="{Binding HasSelection, Converter={StaticResource VisibleWhenTrue}}">
+        <Border Style="{StaticResource CardBorderStyle}">
+          <StackPanel>
+            <TextBlock Text="{Binding Selected.TaskId}" Style="{StaticResource CardTitleTextStyle}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Selected.Problem}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Margin="0,8,0,0"
+                       Visibility="{Binding Selected.HasProblem, Converter={StaticResource VisibleWhenTrue}}" />
+
+            <TextBlock Text="{loc:Text Config.Location}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,12,0,2" />
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="{Binding Selected.LocationText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="{loc:Text Config.Choose}" Command="{Binding ChooseSourceCommand}" Margin="12,0,0,0" />
+            </Grid>
+
+            <TextBlock Text="{loc:Text Config.Destination}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,12,0,2" />
+            <TextBlock Text="{Binding Selected.DestinationText}" TextWrapping="Wrap" />
+
+            <Expander Header="{loc:Text Config.Advanced}" Margin="0,16,0,0">
+              <StackPanel Margin="0,8,0,0">
+                <TextBlock Text="{loc:Text Config.TaskId}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,0,0,2" />
+                <TextBox Text="{Binding Selected.TaskId, UpdateSourceTrigger=PropertyChanged}" />
+
+                <TextBlock Text="{loc:Text Config.Group}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,12,0,2" />
+                <TextBox Text="{Binding Selected.Group, UpdateSourceTrigger=PropertyChanged}" />
+
+                <TextBlock Text="{loc:Text Config.SourcePattern}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,12,0,2" />
+                <TextBox Text="{Binding Selected.SourcePattern, UpdateSourceTrigger=PropertyChanged}" />
+
+                <TextBlock Text="{loc:Text Config.Guard}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,12,0,2" />
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox Text="{Binding Selected.Guard, UpdateSourceTrigger=PropertyChanged}" />
+                  <Button Grid.Column="1" Content="{loc:Text Config.Guard.Pick}" Command="{Binding OpenGuardPickerCommand}" Margin="8,0,0,0" />
+                </Grid>
+                <TextBlock Text="{loc:Text Config.GuardHint}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,4,0,0" />
+
+                <!-- Guard picker: the running programs, filtered, with a check on each one to add to the pattern -->
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,8,0,0"
+                        Visibility="{Binding GuardPicker.IsOpen, Converter={StaticResource VisibleWhenTrue}}">
+                  <StackPanel>
+                    <TextBlock Text="{loc:Text Config.Guard.Filter}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,0,0,2" />
+                    <TextBox Text="{Binding GuardPicker.Filter, UpdateSourceTrigger=PropertyChanged}" />
+                    <ListBox ItemsSource="{Binding GuardPicker.Visible}" MaxHeight="220" Margin="0,8,0,0">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <CheckBox IsChecked="{Binding IsChecked}" Margin="0,2">
+                            <StackPanel Orientation="Horizontal">
+                              <TextBlock Text="{Binding ProcessName}" FontWeight="SemiBold" />
+                              <TextBlock Text="{Binding Title}" Margin="10,0,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                          </CheckBox>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="{Binding GuardPicker.Error}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Margin="0,8,0,0" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                      <Button Content="{loc:Text Config.Guard.Apply}" Command="{Binding ApplyGuardCommand}" Style="{DynamicResource AccentButtonStyle}" />
+                      <Button Content="{loc:Text Config.Guard.Close}" Command="{Binding CloseGuardPickerCommand}" Margin="8,0,0,0" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
+                <TextBlock Text="{loc:Text Config.Trusted}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,12,0,2" />
+                <TextBox Text="{Binding Selected.TrustedText, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" />
+
+                <CheckBox IsChecked="{Binding Selected.Disabled}" Content="{loc:Text Config.Disabled}" Margin="0,12,0,0" />
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </Border>
+      </ScrollViewer>
+    </Grid>
+
+    <!-- JSON view: the whole configuration as text. Apply loads it into the form. Save is still the only write. -->
+    <Grid Grid.Row="1" Visibility="{Binding IsJsonView, Converter={StaticResource VisibleWhenTrue}}">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <TextBlock Text="{loc:Text Config.Json.Hint}" Style="{StaticResource CardDescriptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,8" />
+      <TextBox Grid.Row="1" Text="{Binding JsonText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Text Config.Json.Name}"
+               AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="13"
+               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+        <Button Content="{loc:Text Config.Json.Apply}" Command="{Binding ApplyJsonCommand}" Style="{DynamicResource AccentButtonStyle}" />
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="2" Margin="0,12,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+        <TextBlock Text="{loc:Text Config.Unsaved}" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                   Visibility="{Binding IsDirty, Converter={StaticResource VisibleWhenTrue}}" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal">
+        <Button Content="{loc:Text Config.Revert}" Command="{Binding RevertCommand}" Margin="0,0,8,0" />
+        <Button Content="{loc:Text Save}" Command="{Binding SaveCommand}" Style="{DynamicResource AccentButtonStyle}" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

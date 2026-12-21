@@ -1,0 +1,82 @@
+<UserControl x:Class="Csaver.App.Views.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:Csaver.App.Localization">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="36,0,36,28" MaxWidth="1000" HorizontalAlignment="Stretch">
+
+      <TextBlock Text="{loc:Text Settings.Section.Appearance}" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,0,0,8" />
+      <Border Style="{StaticResource CardBorderStyle}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="&#xE774;" Style="{StaticResource CardIconStyle}" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,24,0">
+            <TextBlock Text="{loc:Text Settings.Language}" Style="{StaticResource CardTitleTextStyle}" />
+            <TextBlock Text="{loc:Text Settings.Language.Description}" Style="{StaticResource CardDescriptionTextStyle}" />
+          </StackPanel>
+          <ComboBox x:Name="LanguageBox" Grid.Column="2" Width="200" VerticalAlignment="Center"
+                    ItemsSource="{Binding Languages}" DisplayMemberPath="DisplayName" SelectedItem="{Binding SelectedLanguage}"
+                    AutomationProperties.AutomationId="LanguageBox" AutomationProperties.Name="{loc:Text Settings.Language}" />
+        </Grid>
+      </Border>
+      <Border Style="{StaticResource CardBorderStyle}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="&#xE790;" Style="{StaticResource CardIconStyle}" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,24,0">
+            <TextBlock Text="{loc:Text Settings.Theme}" Style="{StaticResource CardTitleTextStyle}" />
+            <TextBlock Text="{loc:Text Settings.Theme.Description}" Style="{StaticResource CardDescriptionTextStyle}" />
+          </StackPanel>
+          <ComboBox Grid.Column="2" Width="200" VerticalAlignment="Center"
+                    ItemsSource="{Binding Themes}" DisplayMemberPath="Title" SelectedItem="{Binding SelectedTheme}"
+                    AutomationProperties.AutomationId="ThemeBox" AutomationProperties.Name="{loc:Text Settings.Theme}" />
+        </Grid>
+      </Border>
+
+      <TextBlock Text="{loc:Text Settings.Section.Storage}" Style="{StaticResource SectionHeaderTextStyle}" />
+      <Border Style="{StaticResource CardBorderStyle}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="&#xE8B7;" Style="{StaticResource CardIconStyle}" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,24,0">
+            <TextBlock Text="{loc:Text Settings.Workspace}" Style="{StaticResource CardTitleTextStyle}" />
+            <TextBox Text="{Binding WorkspacePath, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                     Padding="0" Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                     AutomationProperties.Name="{loc:Text Settings.Workspace}" />
+            <TextBlock Text="{loc:Text Settings.Workspace.Description}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,6,0,0" />
+          </StackPanel>
+          <Button Grid.Column="2" VerticalAlignment="Center" Command="{Binding OpenWorkspaceCommand}"
+                  Content="{loc:Text Common.OpenFolder}" AutomationProperties.AutomationId="OpenWorkspaceButton" />
+        </Grid>
+      </Border>
+
+      <TextBlock Text="{loc:Text Settings.Section.About}" Style="{StaticResource SectionHeaderTextStyle}" />
+      <Border Style="{StaticResource CardBorderStyle}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Image Source="/Assets/Csaver-256.png" Width="24" Height="24" Margin="0,0,16,0" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality" />
+          <StackPanel Grid.Column="1">
+            <TextBlock Text="Csaver" Style="{StaticResource CardTitleTextStyle}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding VersionText}" Style="{StaticResource CardDescriptionTextStyle}" />
+            <TextBlock Text="{loc:Text Settings.About.Description}" Style="{StaticResource CardDescriptionTextStyle}" Margin="0,8,0,0" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
