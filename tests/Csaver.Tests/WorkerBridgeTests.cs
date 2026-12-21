@@ -123,8 +123,7 @@ public sealed class WorkerBridgeTests
         var requestPath = Path.Combine(workspace.DataDirectory, ".request.json");
         AtomicFiles.WriteJson(requestPath, request);
         var pipeName = "Csaver-test-" + Guid.NewGuid().ToString("N");
-        using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = WorkerClient.CreateWorkerPipe(pipeName);
 
         var worker = WorkerHost.RunAsync(["--worker", "--request", requestPath, "--pipe", pipeName, "--nonce", "nonce"]);
         await server.WaitForConnectionAsync();
@@ -148,8 +147,7 @@ public sealed class WorkerBridgeTests
         var requestPath = Path.Combine(folder.Path, ".request.json");
         File.WriteAllText(requestPath, "{\"OperationId\":\"incomplete\"");
         var pipeName = "Csaver-test-" + Guid.NewGuid().ToString("N");
-        using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = WorkerClient.CreateWorkerPipe(pipeName);
 
         var worker = WorkerHost.RunAsync(["--worker", "--request", requestPath, "--pipe", pipeName, "--nonce", "nonce"]);
         await server.WaitForConnectionAsync();
@@ -246,8 +244,7 @@ public sealed class WorkerBridgeTests
         var requestPath = Path.Combine(folder.Path, ".request.json");
         File.WriteAllText(requestPath, "{\"OperationId\":\"incomplete\"");
         var pipeName = "Csaver-test-" + Guid.NewGuid().ToString("N");
-        using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = WorkerClient.CreateWorkerPipe(pipeName);
 
         var worker = WorkerHost.RunAsync(["--worker", "--request", requestPath, "--pipe", pipeName, "--nonce", "nonce"]);
         await server.WaitForConnectionAsync();
@@ -366,8 +363,7 @@ public sealed class WorkerBridgeTests
         var requestPath = Path.Combine(workspace.DataDirectory, ".request.json");
         AtomicFiles.WriteJson(requestPath, request);
         var pipeName = "Csaver-test-" + Guid.NewGuid().ToString("N");
-        using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = WorkerClient.CreateWorkerPipe(pipeName);
         var worker = WorkerHost.RunAsync(["--worker", "--request", requestPath, "--pipe", pipeName, "--nonce", request.Nonce]);
         await server.WaitForConnectionAsync();
         using var writer = new StreamWriter(server, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
@@ -388,8 +384,7 @@ public sealed class WorkerBridgeTests
         var requestPath = Path.Combine(workspace.DataDirectory, ".request.json");
         AtomicFiles.WriteJson(requestPath, request);
         var pipeName = "Csaver-test-" + Guid.NewGuid().ToString("N");
-        using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = WorkerClient.CreateWorkerPipe(pipeName);
         var worker = WorkerHost.RunAsync(["--worker", "--request", requestPath, "--pipe", pipeName, "--nonce", request.Nonce]);
         await server.WaitForConnectionAsync();
         using var writer = new StreamWriter(server, new UTF8Encoding(false), 1024, leaveOpen: true) { AutoFlush = true };
